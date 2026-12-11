@@ -16,7 +16,7 @@ This document adds three opcodes to BIP342 tapscript (leaf version 0xc0) that ve
 
 SHRINCS signatures are 548 to 5,777 bytes, plus an optional hash-type byte. For scripts containing one of these opcodes, this proposal relaxes BIP342's existing 520-byte limit on initial witness stack elements. Large elements may be consumed by any opcode, but no opcode may produce one. Scripts without these opcodes are unaffected.
 
-The opcodes work wherever tapscript runs: P2MR (BIP360) leaves, where they provide security against quantum attacks, and P2TR script paths.
+The opcodes work wherever tapscript runs: P2MR (BIP360) leaves and P2TR script paths.
 
 ## Motivation
 
