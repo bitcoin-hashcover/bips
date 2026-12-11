@@ -20,7 +20,7 @@ The opcodes work wherever tapscript runs: P2MR (BIP360) leaves and P2TR script p
 
 ## Motivation
 
-SHRINCS ([draft BIP](https://github.com/SHRINCS/bips/blob/7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de/bip-XXXX.md), version 0.2.0, submitted as [bitcoin/bips#2407](https://github.com/bitcoin/bips/pull/2407) and pinned at its commit `7bfbd44`) is a hash-based signature scheme. Its security rests only on SHA-256. Small stateful signatures are paired with a stateless fallback.
+SHRINCS ([draft BIP](https://github.com/SHRINCS/bips/blob/7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de/bip-XXXX.md), version 0.2.0, submitted as [bitcoin/bips#2407](https://github.com/bitcoin/bips/pull/2407) and pinned at its commit `7bfbd44`) is a hash-based signature scheme that relies solely on the security of its underlying hash function, SHA-256. Small stateful signatures are paired with a stateless fallback.
 
 Adding it to tapscript as ordinary opcodes:
 - lets SHRINCS checks compose with secp256k1 and other signatures in one script. Hybrids are written as scripts, for example `<k1> OP_CHECKSIGVERIFY <shrincs> OP_CHECKSHRINCS`;
