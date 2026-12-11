@@ -14,7 +14,7 @@
 
 This document adds three opcodes to BIP342 tapscript (leaf version 0xc0) that verify SHRINCS hash-based signatures: `OP_CHECKSHRINCS`, `OP_CHECKSHRINCSVERIFY`, and `OP_CHECKSHRINCSADD`. Each redefines one `OP_SUCCESSx` opcode.
 
-SHRINCS signatures are 548 to 5,777 bytes, plus an optional hash-type byte. So in any script that contains one of these opcodes, witness stack elements may exceed 520 bytes. They may be consumed by any opcode, but no opcode may produce one. Scripts without these opcodes are unaffected.
+SHRINCS signatures are 548 to 5,777 bytes, plus an optional hash-type byte. For scripts containing one of these opcodes, this proposal relaxes BIP342's existing 520-byte limit on initial witness stack elements. Large elements may be consumed by any opcode, but no opcode may produce one. Scripts without these opcodes are unaffected.
 
 The opcodes work wherever tapscript runs: P2MR (BIP360) leaves, where they provide security against quantum attacks, and P2TR script paths.
 
