@@ -31,7 +31,11 @@ Adding it to tapscript as ordinary opcodes:
 - lets SHRINCS checks compose with secp256k1 and other signatures in one script. Hybrids are written as scripts, for example `<k1> OP_CHECKSIGVERIFY <shrincs> OP_CHECKSHRINCS`;
 - needs no new leaf version, so P2MR (which runs leaf version 0xc0 unchanged) and P2TR both gain it from one deployment.
 
-SHRINCS signatures are larger than tapscript's 520-byte stack element limit. A design that admits them must not make the interpreter vulnerable to memory or CPU exhaustion. It must stay safe even if opcodes such as `OP_CAT` are enabled later. This document admits large elements only as opcode inputs, never as outputs. That bounds all work on large data by the witness size, independent of future opcodes.
+## Design
+
+- **Opcodes that mirror `OP_CHECKSIG*`.** The three opcodes have the stack behaviour, empty-signature rule, unknown-key-type rule and signature message of BIP342's signature opcodes, with their own *key_version*.
+- **Large elements are inputs only.** SHRINCS signatures are larger than tapscript's 520-byte stack element limit. In a script that contains one of the opcodes, the witness may supply larger elements, and any opcode may consume them, but none may produce one. That bounds all work on large data by the witness size, even if opcodes such as `OP_CAT` are enabled later.
+- **Cost by signature kind.** A stateless signature costs about ten times as much to verify as a stateful one, so the two are charged different amounts of the sigops budget.
 
 ## Specification
 
@@ -53,9 +57,9 @@ The SHRINCS specification is pinned to version 0.2.0 (commit `7bfbd44` of bitcoi
 
 ### Opcode semantics
 
-`OP_CHECKSHRINCS` pops the public key *pk* (top) and then the signature *sig*:
+`OP_CHECKSHRINCS` pops the public key *pk* (top) and then the signature *sig*. If fewer than 2 elements are on the stack, the script MUST fail.
 
-1. If *sig* is not empty and *len(pk)* = 48, decrement the validation weight budget by 750 if *sig*[0] = 255, and by 75 otherwise. If the budget falls below zero, the script MUST fail. A check with a key of any other length is not charged.
+1. If *sig* is not empty and *len(pk)* = 48, decrement BIP342's sigops budget by 750 if *sig*[0] = 255, and by 75 otherwise. If the budget falls below zero, the script MUST fail. A check with a key of any other length is not charged.
 2. If *pk* is empty, the script MUST fail.
 3. If *sig* is empty, push the empty vector and continue.
 4. If *len(pk)* ≠ 48, *pk* is an unknown key type: push 0x01 and continue.
@@ -74,14 +78,12 @@ The other two opcodes:
 
 - **`OP_CHECKSHRINCSVERIFY`** executes `OP_CHECKSHRINCS`, then pops the result. If the result is false, the script MUST fail.
 
-- **`OP_CHECKSHRINCSADD`** pops *pk*, then *n*, then *sig*. If *n* is larger than 4 bytes, the script MUST fail. Then it applies steps 1–8 with these pushes in place of the ones above:
+- **`OP_CHECKSHRINCSADD`** pops *pk*, then *n*, then *sig*. If fewer than 3 elements are on the stack, or *n* is larger than 4 bytes, the script MUST fail. Then it applies steps 1–8 with these pushes in place of the ones above:
 
   - where step 3 would push the empty vector, push *n*;
   - where step 4 or step 8 would push 0x01, push *n* + 1.
 
   These are the same rules as BIP342's `OP_CHECKSIGADD`.
-
-Steps 1 to 4 are BIP342's `OP_CHECKSIG*` rules in BIP342's order, with 48 bytes in place of 32 as the defined key length, and a weight that depends on the signature's first byte in place of 50 and is charged for that length only. That byte is the SHRINCS indicator of step 5: 255 marks a stateless signature, and any other value a stateful one.
 
 ### Large stack elements
 
@@ -155,24 +157,30 @@ The property does not depend on which opcodes exist. A future `OP_CAT` limited t
 
 **Why 75 and 750.** The weights come from benchmarks of SHRINCS verification against BIP340 verification, which BIP342 charges 50: 75 for a stateful signature and 750 for a stateless one, that is 1.5 and 15 BIP340 verifications. The two kinds differ in cost by a factor of ten, so one weight for both would either overcharge every stateful signature or undercharge every stateless one.
 
-**Why the indicator byte chooses the weight.** The kind of signature is known only from the signature, but the indicator byte names it before anything else is read: no hashing is needed to choose the weight. So the budget is still decremented before any verification work, in BIP342's order.
+**Why the indicator byte chooses the weight.** The kind of signature is known only from the signature, but the indicator byte names it before anything else is read: no hashing is needed to choose the weight. So the budget is still decremented before any verification work.
 
 **Why keys of unknown lengths are not charged.** BIP342 charges a key of an unknown type 50, the weight of the one key type it defines. These opcodes define two weights, and either would be a guess at the cost of a key type not yet specified. A check with an unknown key does no verification work, so it costs what any other opcode costs. The soft fork that defines a key length sets its weight: a charge where there was none only makes scripts invalid that were valid, so it is a tightening.
 
 **Why SHRINCS checks never exhaust the budget on their own.** Each check of a 48-byte key adds at least 601 bytes of budget (a 548-byte stateful signature with its 3-byte length, plus the 49-byte key push and the opcode), or 551 even when a key is reused; a stateless signature adds at least 5,780. Both exceed their weight several times over, and checks with other keys are not charged, so no script whose only signature checks are `OP_CHECKSHRINCS*` runs out of budget.
 
-Unlike bk signatures, a SHRINCS signature can never be copied: it is larger than 520 bytes, and the element rule forbids producing such an element. Each check therefore brings its own signature bytes, which fund the budget at a rate of verification work per byte about a sixth of BIP340's. The weight is not what bounds validation time for these keys; it only has to stay within the bytes each check adds. It binds only in a script that also has `OP_CHECKSIG*` checks, whose short signatures can be copied: there it takes its share of the budget that the SHRINCS signature's bytes add.
+Unlike a BIP340 signature, a SHRINCS signature can never be copied, because it is larger than 520 bytes. Each check therefore brings its own signature bytes, which add more budget than the check costs. The charge binds only in a script that also has `OP_CHECKSIG*` checks, whose signatures can be copied: there a SHRINCS check takes its share of the budget its own signature adds.
 
 **Why not chunk signatures across stack elements.** Every opcode that reassembles chunks pops a witness-controlled number of elements. That complicates static analysis and off-chain verifiers, and it lets witness data direct how it is parsed. Admitting large inputs directly avoids all of that.
 
 ## Backward compatibility
 
-- **Soft fork.** Scripts containing `OP_SUCCESS210`–`OP_SUCCESS212` are currently valid unconditionally; after activation they follow these rules.
-- **Policy.** Bitcoin Core's relay policy discourages these opcodes today, and the reference implementation discourages unknown key types in them, as it does in `OP_CHECKSIG*`. Core also limits tapscript witness stack items to 80 bytes, in P2TR and P2MR spends alike, so SHRINCS spends will not relay through such nodes until that changes. That is a relay concern, not a consensus one.
+This is a soft fork. Scripts containing `OP_SUCCESS210`–`OP_SUCCESS212` are currently valid unconditionally; after activation they follow these rules.
+
+## Policy
+
+This document specifies no relay policy. Two rules of Bitcoin Core's affect it:
+
+- Core discourages undefined `OP_SUCCESSx` opcodes and unknown key types in `OP_CHECKSIG*`. The reference implementation discourages unknown key types in `OP_CHECKSHRINCS*` likewise.
+- Core limits tapscript witness stack items to 80 bytes, in P2TR and P2MR spends alike. SHRINCS spends are non-standard until that limit is raised for scripts containing these opcodes. The reference implementation leaves it unchanged.
 
 ## Deployment
 
-TBD. This document is proposed for activation together with BIP360, as one deployment: the new output type and the post-quantum signatures it needs arrive at once. Nothing in it depends on BIP360, so it could also activate alone. In the reference implementation, the buried deployment `p2mr` enables both, from height 1 on regtest (`-testactivationheight=p2mr@<height>`).
+TBD. This document is proposed for activation together with BIP360, as one deployment: the new output type and the post-quantum signatures it needs arrive at once. Nothing in it depends on BIP360, so it could also activate alone.
 
 ## Test vectors
 
@@ -182,12 +190,13 @@ TBD. This document is proposed for activation together with BIP360, as one deplo
 - an altered signature, a signature over `key_version` 0, over an empty context, and by another key;
 - empty signatures in all three opcodes, `OP_CHECKSHRINCSADD` 2-of-2, and a secp256k1 + SHRINCS hybrid;
 - keys of unknown types (49 and 32 bytes) with empty and non-empty signatures, in `OP_CHECKSHRINCS` and `OP_CHECKSHRINCSADD`, and 200 checks of a 1-byte key, which are not charged;
-- the validation weight of a 48-byte key: a 100-byte signature with a stateful indicator (charged 75, then failing on its length) and with a stateless one (failing on the weight of 750 first), and a valid stateful and a valid stateless signature after copied `OP_CHECKSIG*` checks of an unknown key type, on a budget of exactly the total charge and of one less;
+- the charge for a 48-byte key: a 100-byte signature with a stateful indicator (charged 75, then failing on its length) and with a stateless one (failing on the charge of 750 first);
+- a valid stateful and a valid stateless signature after copied `OP_CHECKSIG*` checks of an unknown key type, on a budget of exactly the total charge and of one less;
 - an empty key, with an empty signature and with a non-empty one;
 - each move and copy opcode, and the consuming `OP_SHA256`, `OP_SIZE`, `OP_DROP` and `OP_NIP`, on a 600-byte element, a copy of a 520-byte element, a large and a 520-byte final element, a large element in a script without the opcodes, and an undefined `OP_SUCCESSx` beside them;
 - some of these spends with the deployment inactive.
 
-Entries starting with `p2mr/` include SHRINCS spends in P2MR leaves. A valid entry stays valid under every subset of its flags and an invalid one fails under every superset. Each entry also lists, in `requires`, the deployments whose rules it exercises: an invalid entry fails with the same error when only those are active, so an implementation of some of the drafts can run the entries that need only those. On this branch the file holds the entries of this activation (BIP360 and this document); the branches of the later activations add theirs. rbitcoin runs every entry of each.
+Entries starting with `p2mr/` include SHRINCS spends in P2MR leaves. A valid entry stays valid under every subset of its flags and an invalid one fails under every superset. Each entry lists, in `requires`, the deployments whose rules it exercises; an invalid entry fails with the same error when only those are active.
 
 ## Reference implementation
 
