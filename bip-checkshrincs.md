@@ -27,7 +27,7 @@ Adding it to tapscript as ordinary opcodes:
 - lets SHRINCS checks compose with secp256k1 and other signatures in one script. Hybrids are written as scripts, for example `<k1> OP_CHECKSIGVERIFY <shrincs> OP_CHECKSHRINCS`;
 - needs no new leaf version, so P2MR (which runs leaf version 0xc0 unchanged) and P2TR both gain it from one deployment.
 
-SHRINCS signatures are larger than tapscript's 520-byte stack element limit. A design that admits them must not make the interpreter vulnerable to memory or CPU exhaustion, and it should be simple to implement the same way everywhere. This document raises the limit to a fixed 6,000 bytes, enough for the largest SHRINCS signature and its hash type, in the scripts that use these opcodes. Every existing bound on script work then holds with 6,000 in place of 520.
+SHRINCS signatures are larger than tapscript's 520-byte stack element limit. A design that admits them must not make the interpreter vulnerable to memory or CPU exhaustion, and it should be simple to implement the same way everywhere. This document raises the limit to a fixed 6,000 bytes, enough for the largest SHRINCS signature and its hash type, in the scripts that use these opcodes. The existing per-element, push, and stack-count limits then apply unchanged, with 6,000 in place of 520.
 
 ## Specification
 
@@ -105,8 +105,8 @@ Nothing else changes. Every opcode treats an element of up to 6,000 bytes as it 
 
 **What the flat limit costs.**
 
-- One opcode may now hash or copy up to 6,000 bytes instead of 520. A script such as `OP_DUP OP_SHA256 OP_DROP`, repeated, hashes about 11.5 times as many bytes per script byte as the same script can today. The scripts that may do so are only those that contain `OP_CHECKSHRINCS*`, and their cost per opcode stays a constant.
-- The stack may hold up to 1,000 elements of 6,000 bytes, 6 MB, against 520 kB today.
+- One opcode may now hash or copy up to 6,000 bytes instead of 520. In a script that contains `OP_CHECKSHRINCS*`, a sequence such as `OP_DUP OP_SHA256 OP_DROP`, repeated over one 6,000-byte witness element, hashes about 11.5 times as many bytes per script byte as the same sequence can over a 520-byte element. The scripts that may do so are only those that contain `OP_CHECKSHRINCS*`, and their cost per opcode stays a constant.
+- By copying, the stack may hold up to 1,000 elements of 6,000 bytes, 6 MB, against 520 kB today, from a single 6,000-byte witness element.
 - Opcodes added later must take their inputs' size into account in these scripts. In particular, the CHECKSIGMUX draft notes that its mitigations "suffice so long as mutation opcodes (OP_CAT, OP_XOR, OP_SUBSTR, etc.) remain disabled". A future `OP_CAT` whose output is limited to the element limit stays bounded the same way, but it must use the limit of the script it runs in.
 
 **What it gives script authors.** A SHRINCS signature can be duplicated, so a script can verify a signature and also hash or compare it with one copy in the witness. Miniscript fragments that move signatures with `OP_SWAP` work unchanged, k-of-n thresholds may use either `OP_CHECKSHRINCSADD` or copies, and the script can push constants of up to 6,000 bytes.
@@ -133,7 +133,7 @@ Nothing else changes. Every opcode treats an element of up to 6,000 bytes as it 
 
 **Why the budget is enough for signatures of their own.** A check of a 48-byte key with a signature of its own adds at least 601 bytes of budget (a 548-byte stateful signature with its 3-byte length, plus the 49-byte key push and the opcode), or 551 when a key is reused; a stateless signature adds at least 5,780. Both exceed their weight several times over, and checks with other keys are not charged, so a script that gives each `OP_CHECKSHRINCS*` check its own signature never runs out of budget.
 
-A SHRINCS signature can be copied, as a BIP340 signature can, and a check that reuses a copied signature brings no budget. Copies are what the weight bounds: a script that checks one signature many times runs out of budget at the same rate per unit of verification work as one that copies BIP340 signatures.
+A SHRINCS signature can be copied, as a BIP340 signature can, and a check that reuses a copied signature brings no budget. There the weight, not the signature's bytes, bounds repeated checks, as it does for copied BIP340 signatures.
 
 **Why not chunk signatures across stack elements.** Every opcode that reassembles chunks pops a witness-controlled number of elements. That complicates static analysis and off-chain verifiers, and it lets witness data direct how it is parsed. Admitting large inputs directly avoids all of that.
 
