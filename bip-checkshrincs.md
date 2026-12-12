@@ -20,7 +20,11 @@ The opcodes work wherever tapscript runs: P2MR (BIP360) leaves and P2TR script p
 
 ## Motivation
 
-SHRINCS ([draft BIP](https://github.com/SHRINCS/bips/blob/7bfbd444c4dd8b3899413509b4c0fec5a5c3a1de/bip-XXXX.md), version 0.2.0, submitted as [bitcoin/bips#2407](https://github.com/bitcoin/bips/pull/2407) and pinned at its commit `7bfbd44`) is a hash-based signature scheme that relies solely on the security of its underlying hash function, SHA-256. Small stateful signatures are paired with a stateless fallback.
+Recent concerns over breaks in elliptic-curve cryptography are prompting the adoption
+of non-ECC cryptosystems in Bitcoin. This proposal seeks to do so in a minimal way,
+without introducing new cryptographic primitives to Bitcoin.
+
+SHRINCS ([draft BIP](https://github.com/bitcoin/bips/pull/2407)) is a hash-based signature scheme that relies solely on the security of its underlying hash function, SHA-256. Small stateful signatures are paired with a stateless fallback.
 
 Adding it to tapscript as ordinary opcodes:
 
@@ -39,13 +43,13 @@ SHRINCS signatures are larger than tapscript's 520-byte stack element limit. A d
 | `OP_CHECKSHRINCSVERIFY` | 0xd3 (211) | `OP_SUCCESS211` |
 | `OP_CHECKSHRINCSADD`    | 0xd4 (212) | `OP_SUCCESS212` |
 
-The values are provisional. They avoid every `OP_SUCCESSx` value used by BIPs merged in bitcoin/bips and by open bitcoin/bips pull requests as of 2026-12-09, in any leaf version. In particular they skip 0xd0 and 0xd1, which bitcoin/bips#2360 assigns to `OP_MACRO` and `OP_CALLMACRO` in leaf version 0xc2. That keeps the numbers usable unchanged if these opcodes are ever also defined in 0xc2.
+The values are provisional. They avoid every `OP_SUCCESSx` value used by BIPs merged in bitcoin/bips and by open bitcoin/bips pull requests as of 2026-12-09, in any leaf version. In particular they skip 0xd0 and 0xd1, which bitcoin/bips#2360 assigns.
 
 ### SHRINCS public keys
 
 A tapscript SHRINCS public key is the 48-byte SHRINCS public key (`pk_seed || sl_root || sf_root`), with the parameters and algorithms of the SHRINCS specification. Its signatures use *key_version* 0x03. Keys of any other non-zero length are unknown key types in `OP_CHECKSHRINCS*`, as they are in BIP342's `OP_CHECKSIG*`: an upgrade hook for other parameter sets.
 
-The SHRINCS specification is pinned to version 0.2.0 (commit `7bfbd44` of bitcoin/bips#2407) until the SHRINCS BIP is assigned a number. Its `shrincs_verify` accepts exactly the signatures of the earlier `SHRINCS/shrincs-bip` draft (`5a6878a`) these opcodes were first written against. The signature-length rule below restates `shrincs_verify`'s length checks and must track the specification.
+The SHRINCS specification is pinned to version 0.2.0 (commit `7bfbd44` of bitcoin/bips#2407) until the SHRINCS BIP is assigned a number.
 
 ### Opcode semantics
 
