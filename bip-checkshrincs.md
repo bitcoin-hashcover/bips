@@ -148,7 +148,7 @@ TBD. This document is proposed for activation together with BIP360, as one deplo
 
 ## Test vectors
 
-[`src/test/data/pq_script_assets.json`](https://github.com/bitcoin-hashcover/bitcoin/blob/6c4ad6b946cbcb7830385735d20ff75cd5217a61/src/test/data/pq_script_assets.json) in the reference implementation holds script-level vectors in the form of Bitcoin Core's `script_assets_test`: a transaction, its prevouts, the input, the consensus flags, and a valid or invalid witness, with the expected error. Entries whose comment starts with `checkshrincs/` cover:
+[`src/test/data/pq_script_assets.json`](https://github.com/bitcoin-hashcover/bitcoin/blob/f546324fd461e0794273c7cbe0f2c5e1cf1195ce/src/test/data/pq_script_assets.json) in the reference implementation holds script-level vectors in the form of Bitcoin Core's `script_assets_test`: a transaction, its prevouts, the input, the consensus flags, and a valid or invalid witness, with the expected error. Entries whose comment starts with `checkshrincs/` cover:
 
 - stateful signatures (including a 3-byte leaf index) and stateless signatures, with and without an explicit hash type; hash types 0x00 and 0x04; lengths *S* − 1 and *S* + 2;
 - an altered signature, a signature over `key_version` 0, over an empty context, and by another key;
@@ -164,7 +164,7 @@ Entries starting with `p2mr/` include SHRINCS spends in P2MR leaves. A valid ent
 
 ## Reference implementation
 
-The `p2mr-checkshrincs` branch of [bitcoin-hashcover/bitcoin](https://github.com/bitcoin-hashcover/bitcoin/tree/p2mr-checkshrincs), at commit [`6c4ad6b946`](https://github.com/bitcoin-hashcover/bitcoin/commit/6c4ad6b946cbcb7830385735d20ff75cd5217a61). The SHRINCS verifier (`src/crypto/shrincs.cpp`) is by PortlandHodl, checked against the SHRINCS reference implementation, whose `shrincs_verify` is unchanged in the pinned version.
+The `p2mr-checkshrincs` branch of [bitcoin-hashcover/bitcoin](https://github.com/bitcoin-hashcover/bitcoin/tree/p2mr-checkshrincs), at commit [`f546324fd4`](https://github.com/bitcoin-hashcover/bitcoin/commit/f546324fd461e0794273c7cbe0f2c5e1cf1195ce). The SHRINCS verifier (`src/crypto/shrincs.cpp`) is by PortlandHodl, checked against the SHRINCS reference implementation, whose `shrincs_verify` is unchanged in the pinned version.
 
 A second implementation, on the [`consensus/pq-1-p2mr-checkshrincs`](https://github.com/rbitcoin-org/rbitcoin/tree/consensus/pq-1-p2mr-checkshrincs) branch of rbitcoin, has its own SHRINCS verifier in Rust and passes the same vectors.
 
