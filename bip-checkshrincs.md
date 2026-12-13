@@ -140,7 +140,7 @@ A SHRINCS signature can be copied, as a BIP340 signature can, and a check that r
 ## Backward compatibility
 
 - **Soft fork.** Scripts containing `OP_SUCCESS210`–`OP_SUCCESS212` are currently valid unconditionally; after activation they follow these rules.
-- **Policy.** Bitcoin Core's relay policy discourages these opcodes today, and the reference implementation discourages unknown key types in them, as it does in `OP_CHECKSIG*`. Core also limits tapscript witness stack items to 80 bytes, in P2TR and P2MR spends alike, so SHRINCS spends will not relay through such nodes until that changes. That is a relay concern, not a consensus one.
+- **Policy.** Bitcoin Core's relay policy discourages these opcodes today, and the reference implementation discourages unknown key types in them, as it does in `OP_CHECKSIG*`. Core limits tapscript witness stack items to 80 bytes, in P2TR and P2MR spends alike, so SHRINCS spends will not relay through unmodified nodes. The reference implementation allows items of up to 5,778 bytes (a stateless signature with its hash type) in a tapscript that contains `OP_CHECKSHRINCS*`, and keeps 80 bytes in any other. That is a relay concern, not a consensus one.
 
 ## Deployment
 
@@ -148,23 +148,25 @@ TBD. This document is proposed for activation together with BIP360, as one deplo
 
 ## Test vectors
 
-[`src/test/data/pq_script_assets.json`](https://github.com/bitcoin-hashcover/bitcoin/blob/f546324fd461e0794273c7cbe0f2c5e1cf1195ce/src/test/data/pq_script_assets.json) in the reference implementation holds script-level vectors in the form of Bitcoin Core's `script_assets_test`: a transaction, its prevouts, the input, the consensus flags, and a valid or invalid witness, with the expected error. Entries whose comment starts with `checkshrincs/` cover:
+[`src/test/data/pq_script_assets.json`](https://github.com/bitcoin-hashcover/bitcoin/blob/6549d02d55d5ba17275f690062c3946b3f1f4a9d/src/test/data/pq_script_assets.json) in the reference implementation holds script-level vectors in the form of Bitcoin Core's `script_assets_test`: a transaction, its prevouts, the input, the consensus flags, and a valid or invalid witness, with the expected error. Entries whose comment starts with `checkshrincs/` cover:
 
 - stateful signatures (including a 3-byte leaf index) and stateless signatures, with and without an explicit hash type; hash types 0x00 and 0x04; lengths *S* − 1 and *S* + 2;
 - an altered signature, a signature over `key_version` 0, over an empty context, and by another key;
+- `OP_CODESEPARATOR` before `OP_CHECKSHRINCS`, too few stack items for each opcode, and a 4-byte and a 5-byte number in `OP_CHECKSHRINCSADD`;
 - empty signatures in all three opcodes, `OP_CHECKSHRINCSADD` 2-of-2, and a secp256k1 + SHRINCS hybrid;
 - keys of unknown types (49 and 32 bytes) with empty and non-empty signatures, in `OP_CHECKSHRINCS` and `OP_CHECKSHRINCSADD`, and 200 checks of a 1-byte key, which are not charged;
 - the validation weight of a 48-byte key: a 100-byte signature with a stateful indicator (charged 75, then failing on its length) and with a stateless one (failing on the weight of 750 first), and a valid stateful and a valid stateless signature after copied `OP_CHECKSIG*` checks of an unknown key type, on a budget of exactly the total charge and of one less;
 - an empty key, with an empty signature and with a non-empty one;
 - each move and copy opcode, and `OP_SHA256`, `OP_SIZE`, `OP_DROP` and `OP_NIP`, on a 600-byte element, and a copy of a 6,000-byte element;
-- witness elements and pushes of 6,000 bytes (valid) and 6,001 bytes (invalid), a 600-byte final element, a 600-byte witness element and push in a script without the opcodes, and an undefined `OP_SUCCESSx` beside a large element;
+- witness elements and pushes of 6,000 bytes (valid) and 6,001 bytes (invalid), a 6,000-byte push by `OP_PUSHDATA4`, a 600-byte final element, a 600-byte witness element and push in a script without the opcodes, and an undefined `OP_SUCCESSx` beside a large element;
+- `OP_CHECKSHRINCS` in a P2WSH script, executed (a bad opcode) and in an unexecuted branch;
 - some of these spends with the deployment inactive.
 
 Entries starting with `p2mr/` include SHRINCS spends in P2MR leaves. A valid entry stays valid under every subset of its flags and an invalid one fails under every superset. Each entry also lists, in `requires`, the deployments whose rules it exercises: an invalid entry fails with the same error when only those are active, so an implementation of some of the drafts can run the entries that need only those. On this branch the file holds the entries of this activation (BIP360 and this document); the branches of the later activations add theirs. rbitcoin runs every entry of each.
 
 ## Reference implementation
 
-The `p2mr-checkshrincs` branch of [bitcoin-hashcover/bitcoin](https://github.com/bitcoin-hashcover/bitcoin/tree/p2mr-checkshrincs), at commit [`f546324fd4`](https://github.com/bitcoin-hashcover/bitcoin/commit/f546324fd461e0794273c7cbe0f2c5e1cf1195ce). The SHRINCS verifier (`src/crypto/shrincs.cpp`) is by PortlandHodl, checked against the SHRINCS reference implementation, whose `shrincs_verify` is unchanged in the pinned version.
+The `p2mr-checkshrincs` branch of [bitcoin-hashcover/bitcoin](https://github.com/bitcoin-hashcover/bitcoin/tree/p2mr-checkshrincs), at commit [`6549d02d55`](https://github.com/bitcoin-hashcover/bitcoin/commit/6549d02d55d5ba17275f690062c3946b3f1f4a9d). The SHRINCS verifier (`src/crypto/shrincs.cpp`) is by PortlandHodl, checked against the SHRINCS reference implementation, whose `shrincs_verify` is unchanged in the pinned version.
 
 A second implementation, on the [`consensus/pq-1-p2mr-checkshrincs`](https://github.com/rbitcoin-org/rbitcoin/tree/consensus/pq-1-p2mr-checkshrincs) branch of rbitcoin, has its own SHRINCS verifier in Rust and passes the same vectors.
 
