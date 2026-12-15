@@ -157,7 +157,7 @@ TBD. This proposal is intended to activate together with BIP360, though it has n
 There are three draft implementations:
 
 - Bitcoin Core: the [`p2mr-checkshrincs`](https://github.com/bitcoin-hashcover/bitcoin/tree/p2mr-checkshrincs) branch of [bitcoin-hashcover/bitcoin](https://github.com/bitcoin-hashcover/bitcoin).
-- rbitcoin: the [`consensus/pq-1-p2mr-checkshrincs`](https://github.com/rbitcoin-org/rbitcoin/tree/consensus/pq-1-p2mr-checkshrincs) branch of [rbitcoin](https://github.com/rbitcoin-org/rbitcoin).
+- rbitcoin: the master branch of [rbitcoin](https://github.com/rbitcoin-org/rbitcoin) (merged in [#2472](https://github.com/rbitcoin-org/rbitcoin/pull/2472)).
 - libbitcoin: the main branch of [libbitcoin-system](https://github.com/libbitcoin/libbitcoin-system) (merged in [#2242](https://github.com/libbitcoin/libbitcoin-system/pull/2242)).
 
 ## Copyright
